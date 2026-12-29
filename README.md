@@ -1,121 +1,132 @@
-# UAT Prep Pro — Ethiopian University Entrance Exam Preparation
+<div align="center">
 
-**UAT Prep Pro is an AI-assisted exam preparation platform for students preparing for university entrance exams in Ethiopia, including Addis Ababa University (AAU) and AASTU/ASTU tracks.** It combines subject practice, timed mock exams, progress analytics, and question-aware AI study support.
+# UAT Prep Pro — AI-Assisted Ethiopian University Entrance Exam Preparation
 
-[Open the web app](https://uatprep-pro.vercel.app) · [AI implementation notes](docs/AI.md) · [Change history](CHANGES.md)
+**AI-assisted university entrance exam preparation for students in Ethiopia**, with AAU and AASTU/ASTU practice tracks, timed mock exams, progress analytics, and question-aware AI study support.
 
-[![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)](https://nextjs.org/)
-[![React](https://img.shields.io/badge/React-19-149eca?logo=react)](https://react.dev/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6?logo=typescript)](https://www.typescriptlang.org/)
-[![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL-3ecf8e?logo=supabase)](https://supabase.com/)
+[Live site](https://uatprep-pro.vercel.app) · [AI design notes](docs/AI.md) · [Change log](CHANGES.md)
 
-## What students can do
+![Next.js](https://img.shields.io/badge/Next.js-16-black) ![React](https://img.shields.io/badge/React-19-149eca) ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6) ![Supabase](https://img.shields.io/badge/Supabase-Postgres-3ecf8e) ![Tailwind CSS](https://img.shields.io/badge/Tailwind-4-38bdf8)
 
-- **Prepare by exam track and subject:** practice questions for AAU and AASTU/ASTU subjects.
-- **Use study mode:** answer, check, and review the available explanation.
-- **Take timed mock exams:** work under time pressure, navigate questions, flag items, and review results.
-- **Review mistakes:** focus practice on questions answered incorrectly.
-- **Track progress:** view accuracy, subject strengths and weaknesses, activity, and study goals.
-- **Get AI hints and explanations:** receive a hint before answering and a short explanation or summary after answering.
-- **Use the question-aware AI tutor:** ask follow-up questions about an unlocked question, subject to access and usage limits.
-- **Generate an AI study report:** receive priorities and a suggested seven-day study plan based on recorded performance.
-- **Access local payment support:** CBE and Telebirr payment submissions are manually reviewed and approved.
+![Home page](docs/screenshots/home.png)
 
-The available question count and content depend on the version of the question bank provisioned in the connected Supabase database. Exam formats, admission rules, fees, and dates can change; students should confirm official information with the relevant university.
+</div>
 
-## AI features and safeguards
+## Why it exists
 
-The model is used as one component in a wider application flow. Important calculations and access decisions remain server-side.
+One entrance exam decides where a student studies. UAT Prep Pro gives applicants a question bank with explanations, exam practice under time pressure, and feedback on what to study next, priced in birr and payable through CBE or Telebirr.
 
-| Feature | Implementation |
+## Highlights
+
+| Feature | What the student gets |
 |---|---|
-| Hints and explanations | Question-aware prompts; access is limited to signed-in students and available tracks |
-| Premium tutor chat | Server checks access and usage limits; each conversation is grounded in one question |
-| Answer-key handling | Before a student answers, the official key and explanation are omitted from the tutor prompt; the model may still solve the question independently |
-| Chat history integrity | Assistant turns are HMAC-signed for the student and question; edited or unsigned history is rejected |
-| Study report | Server code computes the statistics and plan facts; the model writes wording in a constrained structure |
-| Output validation | Report shape and numeric claims are checked; a rule-based wording fallback is used after an unsuccessful retry |
-| Evaluation | npm run ai:eval automatically samples real questions and checks answer hiding, agreement with the stored key, and resistance to an instruction override |
+| Question bank | 770 questions: 425 AAU (Verbal, Quantitative, Analytical) and 345 AASTU/ASTU (Maths, Physics, Chemistry, Biology, English) |
+| Mock exam | **Study mode** (answer, check, read the explanation) or **Exam mode** (timed, scored at the end). Question map, flags, keyboard shortcuts, per-subject score, mistake filter |
+| AI hint and summary | A hint before answering and a short explanation afterwards |
+| AI tutor chat (premium) | A streamed conversation about any question in the unlocked track |
+| AI study report | Priorities and a seven-day plan from the student's own results, printable as PDF |
+| Dashboard | Skill radar, bank coverage, daily activity, accuracy trend, strengths and weaknesses |
+| Practice | By subject, or only the questions previously answered wrong |
+| Payments | Manual CBE / Telebirr verification, approved in the admin page or from Telegram |
 
-The automatic AI evaluation is a sampled engineering check, not proof that the tutor is always correct or pedagogically effective. The project documentation explains the checks and their limits in docs/AI.md.
-
-## Application architecture
-
-The application uses a Next.js web layer, server-side access and exam logic, Supabase PostgreSQL for application data, an OpenAI-compatible model provider for optional AI features, and a Telegram webhook for selected administrative workflows.
-
-| Layer | Technology |
+| Dashboard (test data) | Mock exam, study mode |
 |---|---|
-| Application | Next.js 16, React 19, TypeScript 5 |
-| Database | Supabase PostgreSQL |
-| Authentication | NextAuth with Google sign-in configuration |
-| AI | Configurable OpenAI-compatible API; Groq settings are included in the environment template |
-| Styling | Tailwind CSS 4 |
-| Deployment | Vercel |
-| Supporting integrations | Telegram webhook and manual CBE/Telebirr payment review |
+| ![Dashboard](docs/screenshots/dashboard.png) | ![Mock exam](docs/screenshots/mock.png) |
 
-## Run locally
+## AI engineering
 
-### Requirements
+The model is one component inside a system that decides what it may see and checks what it says.
 
-- Node.js 20.9 or newer
-- A Supabase project
-- Google OAuth credentials for Google sign-in
-- AI provider credentials if you want to enable model-backed features
+```mermaid
+flowchart TD
+  A[Student answers] --> B[Server grades and saves]
+  B --> C[Code computes accuracy, priorities and plan]
+  C --> D[Model writes wording as JSON]
+  D --> E{Shape and numbers match the facts?}
+  E -->|yes| F[Report shown]
+  E -->|no, after one retry| G[Rule-based wording]
+  G --> F
+  Q[Premium chat message] --> H[Access, limit and signed-history checks]
+  H --> I[Prompt grounded in one question]
+  I --> J[Streamed reply]
+```
 
-### Setup
+| Problem | Design |
+|---|---|
+| Models invent figures | Figures come from code; numbers in model text are validated, with a deterministic fallback |
+| A tutor can give the answer away | The answer key is left out of the prompt until the student answers |
+| Browser-held chat history can be forged | Assistant turns are HMAC-signed per student and question |
+| Stored answer keys can be wrong | A second model re-solves questions; disagreements go to human review |
+| Quality needs measuring | `npm run ai:eval` tests answer hiding, agreement with the key and prompt override |
+| Cost and lock-in | Caching, daily limits, any OpenAI-compatible provider |
 
-    git clone https://github.com/bekalutamene160-byte/uat-prep-pro.git
-    cd uat-prep-pro
+| AI study report (test data) | Premium chat (stand-in model) |
+|---|---|
+| ![Study report](docs/screenshots/report.png) | ![Chat](docs/screenshots/chat.png) |
 
-    npm install
+Details are in [docs/AI.md](docs/AI.md).
 
-Copy .env.example to .env.local and configure the Supabase URL/keys, authentication settings, and optional AI settings. Then run the SQL migrations in the Supabase SQL editor:
+## Architecture
 
-1. supabase/001_security_and_progress.sql
-2. supabase/002_ai_features.sql
+```mermaid
+flowchart LR
+  S[Student browser] --> N[Next.js on Vercel]
+  N -->|Google sign-in| G[NextAuth]
+  N -->|server only| D[(Supabase Postgres)]
+  N -->|OpenAI-compatible API| L[LLM provider]
+  T[Telegram bot] -->|signed webhook| N
+```
 
-Start the Next.js development server:
+## Engineering decisions
 
-    npm run dev
+- **Access is enforced on the server.** Locked questions reach the browser as empty placeholders, and mock exams are sent without answers.
+- **The database key stays on the server.** The browser never queries Supabase directly, and row level security is enabled on the app tables.
+- **Model output is rendered as plain text**, and students can report an explanation.
+- **Little personal data goes to the model.** The coach receives study statistics, not the student's name or email.
 
-Open http://localhost:3000.
+## Run it locally
 
-### Important: question-bank data is not included in this public checkout
+Requires Node.js 20.9 or newer, a Supabase project and a Google OAuth client.
 
-The current .gitignore intentionally excludes data/question-bank/*.json because those local files contain answer keys. The public repository tree does not include those question-bank JSON files. A fresh clone therefore cannot run the question-bank import command until the authorized data files are supplied locally.
-
-When you have the authorized files under data/question-bank/ and the required Supabase environment variables configured, preview and apply an import with:
-
-    npm run questions:check
-    npm run questions:apply
-
-Do not commit answer keys or service-role credentials. The application needs a Supabase database that has been provisioned and seeded with the question records before the full student experience can be reproduced locally.
-
-## Useful commands
+```bash
+npm install
+cp .env.example .env.local      # PowerShell: Copy-Item .env.example .env.local
+# fill in .env.local, then run supabase/001_security_and_progress.sql and 002_ai_features.sql
+npm run questions:apply         # loads the question bank
+npm run dev                     # http://localhost:3000
+```
 
 | Command | Purpose |
 |---|---|
-| npm test | Run the application unit tests |
-| npm run lint | Run ESLint |
-| npm run typecheck | Generate/check TypeScript types |
-| npm run build | Create a production build |
-| npm run questions:check | Preview question-bank changes |
-| npm run questions:apply | Apply authorized local question-bank files to Supabase |
-| npm run questions:pull | Pull reviewed question records from Supabase to local files |
-| npm run ai:check | Check AI provider configuration |
-| npm run ai:eval | Run sampled AI tutor evaluations |
-| npm run ai:verify | Run question-key verification tooling |
+| `npm test` | Unit tests for access rules, AI guardrails, report validation and progress insights |
+| `npm run typecheck` / `npm run lint` | Static checks |
+| `npm run build` | Production build |
+| `npm run questions:check` | Preview question bank changes without writing |
+| `npm run ai:check` | Test the AI provider settings |
+| `npm run ai:eval` | Measure the tutor on real questions |
+| `npm run ai:verify` | Re-check answer keys with the model |
 
-## Limitations and responsible use
+For Google sign-in, add `<your-url>/api/auth/callback/google` as an authorised redirect URI. For Telegram approvals, run `node scripts/set-webhook.js <your-https-url>`.
 
-- AI-generated hints, explanations, and chat replies can be incorrect.
-- Not every answer key has been independently verified by a subject-matter expert.
-- Automatic AI evaluation is sampled and does not replace human review.
-- CBE and Telebirr payments are manually checked; this is not an automated payment-gateway integration.
-- Progress currently records the latest attempt per question rather than a complete attempt-by-attempt history.
-- University admission requirements and exam details can change. Always confirm them with official university sources.
-- UAT Prep Pro is an independent project and is not affiliated with Addis Ababa University, AASTU, or ASTU.
+## Project layout
+
+```text
+app/          pages, server actions and API routes (exams, mock, dashboard, checkout, admin; chat, tutor, coach)
+components/   shared UI, AI tutor and chat, home page motion
+lib/          auth, access rules, progress insights, AI client
+data/         question bank JSON
+scripts/      data loading, AI verification, webhook setup
+supabase/     SQL migrations
+tests/        unit tests
+```
+
+## Limitations
+
+- AI answers can be wrong, and not every answer key has been verified by a person.
+- Payments are approved by hand; there is no payment gateway integration.
+- Progress stores the latest attempt for each question, not the full attempt history.
+- Exam rules, fees and dates change. Confirm them with the university. This project is not affiliated with AAU, AASTU or ASTU.
 
 ## Author
 
-Built by **Bekalu Tamene**.
+Built by **Bekalu Tamene (BK)**, AI engineering student, Addis Ababa.
